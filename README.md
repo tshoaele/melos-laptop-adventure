@@ -15,14 +15,14 @@ https://tshoaele.github.io/melos-laptop-adventure/
 - **Mouse Safari:** practise moving and clicking the mouse.
 - **Shape Party:** recognise basic shapes.
 
-## Features
+## PWA features
 
-- No account, API key, server or paid service required.
-- Progress and sound preference are saved in the browser.
-- Offline support after the first successful load.
-- Installable as a Progressive Web App on supported browsers.
-- Responsive layout for laptops, tablets and phones.
-- No analytics or external application dependencies.
+- Web app manifest with app identity, display settings and 192px/512px scalable icons.
+- Separate maskable icon for adaptive launcher icons.
+- Service worker with an offline app shell and navigation fallback.
+- Install prompt support where the browser exposes it.
+- Browser-local progress and sound preferences.
+- No account, API key, server, analytics or external application dependency.
 
 ## Publish with GitHub Pages
 
@@ -32,10 +32,10 @@ https://tshoaele.github.io/melos-laptop-adventure/
 4. Select **main** and **/(root)**, then save.
 5. Wait for the Pages deployment to finish.
 
-The Google Fonts import is optional. If the device is offline, the app falls back to system fonts.
+The app must be publicly reachable over HTTPS before PWABuilder can inspect it. After deployment, enter the live URL at https://www.pwabuilder.com/ and review its report card. A repository update alone cannot guarantee a passing report because PWABuilder checks the deployed site and its responses.
 
 ## Privacy
 
-Game progress is stored only in the browser's local storage. Clearing browser data resets the star count. No information is sent to a server.
+Game progress and sound preference are stored only in the browser's local storage. Clearing browser data resets the star count. No information is sent to a server.
 
 Made with 💛 for Melo.

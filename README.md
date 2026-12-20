@@ -10,18 +10,17 @@ https://tshoaele.github.io/melos-laptop-adventure/
 
 ## Games
 
-- **Letter Lab:** recognise and type letters.
-- **Number Rocket:** practise typing numbers.
-- **Mouse Safari:** practise moving and clicking the mouse.
-- **Shape Party:** recognise basic shapes.
+- **Letters:** press the key that matches the big letter.
+- **Numbers:** press the numbers in order.
+- **Mouse:** click the picture that matches.
+- **Shapes:** click the shape that matches the grey one.
 
 ## PWA features
 
 - Web app manifest with app identity, display settings and 192px/512px scalable icons.
 - Separate maskable icon for adaptive launcher icons.
 - Service worker with an offline app shell and navigation fallback.
-- Install prompt support where the browser exposes it.
-- Browser-local progress and sound preferences.
+- Browser-local star count. The app is completely silent.
 - No account, API key, server, analytics or external application dependency.
 
 ## Publish with GitHub Pages
@@ -36,6 +35,6 @@ The app must be publicly reachable over HTTPS before PWABuilder can inspect it. 
 
 ## Privacy
 
-Game progress and sound preference are stored only in the browser's local storage. Clearing browser data resets the star count. No information is sent to a server.
+The star count is stored only in the browser's local storage. Clearing browser data resets the star count. No information is sent to a server.
 
 Made with 💛 for Melo.

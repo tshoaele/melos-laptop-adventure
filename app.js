@@ -40,7 +40,7 @@
   function correct(){
     tone(760,.18);stars++;localStorage.setItem("melo-stars",String(stars));updateProgress();
     feedback.textContent=["Amazing! ⭐","You got it! 🎉","Superstar! 🚀","Brilliant work! 🌟","That is it! 💛"][round];
-    if(round===4){setTimeout(()=>{$("celebrationText").textContent="You finished "+games[currentGame]?.title+"!".replace("undefined","your mission");$("celebration").classList.add("show");tone(880,.3);say("Amazing work, Melo! You did it!")},500)}
+    if(round===4){setTimeout(()=>{$("celebrationText").textContent="You finished "+({letters:"Letter Lab",numbers:"Number Rocket",mouse:"Mouse Safari",shapes:"Shape Party"}[currentGame]||"your mission")+"!";$("celebration").classList.add("show");tone(880,.3);say("Amazing work, Melo! You did it!")},500)}
     else{round++;setTimeout(render,650)}
   }
   document.querySelectorAll("[data-game]").forEach(b=>b.addEventListener("click",()=>openGame(b.dataset.game)));

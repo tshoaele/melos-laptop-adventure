@@ -1,4 +1,4 @@
-const CACHE_NAME = "melo-adventure-v3";
+const CACHE_NAME = "melo-adventure-v4";
 const APP_SHELL = [
   "./",
   "./index.html",

@@ -1,54 +1,173 @@
 (() => {
+  "use strict";
   const $ = (id) => document.getElementById(id);
-  const games = {
-    letters:{title:"Letter Lab",instruction:"Look at the letter. Find it on your keyboard!",rounds:[["A"],["M"],["S"],["B"],["T"]]},
-    numbers:{title:"Number Rocket",instruction:"Type the numbers you see. You have got this!",rounds:[["1","2"],["2","3"],["1","2","3"],["4","5"],["3","4","5"]]}
+  const home = $("home"), play = $("play"), stage = $("stage"), dotsEl = $("dots");
+  const done = $("done"), statusEl = $("status"), shelf = $("shelf");
+  const KEY = "melo-stars", ROUNDS = 5, SLOTS = 10;
+
+  const LETTERS = "ABCDMOPSTL".split("");
+  const NUMBER_ROUNDS = [[1, 2], [2, 3], [1, 2, 3], [4, 5], [3, 4, 5]];
+  const PICS = ["🐸", "🚗", "🐱", "⚽", "🦖", "🚁", "🐧", "🍎", "🦋", "🚂"];
+  const SHAPES = {
+    circle: { color: "#ff7a6b", d: '<circle cx="50" cy="50" r="40"/>' },
+    square: { color: "#3ec1d3", d: '<rect x="12" y="12" width="76" height="76" rx="8"/>' },
+    triangle: { color: "#ffb703", d: '<path d="M50 10 L92 86 H8 Z"/>' },
+    star: { color: "#a98bff", d: '<path d="M50 8 L61 38 L93 39 L68 59 L77 91 L50 73 L23 91 L32 59 L7 39 L39 38 Z"/>' }
   };
-  let currentGame=null,round=0,stars=Number(localStorage.getItem("melo-stars")||0),soundOn=localStorage.getItem("melo-sound")!=="off",audio=null;
-  let installPrompt=null;
-  const gamePanel=$("gamePanel"),gameContent=$("gameContent"),feedback=$("feedback");
-  function updateProgress(){ $("progressText").textContent=stars+" star"+(stars===1?"":"s")+" collected";$("progressBar").style.width=Math.min(100,stars*5)+"%"; }
-  function tone(freq=600,duration=.12){if(!soundOn)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;o.type="sine";g.gain.setValueAtTime(.08,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+duration)}catch(e){}}
-  function say(text){if("speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=.85;u.pitch=1.15;speechSynthesis.speak(u)}}
-  function openGame(name){currentGame=name;round=0;feedback.textContent="";gamePanel.hidden=false;gamePanel.scrollIntoView({behavior:"smooth",block:"start"});render();}
-  function back(){currentGame=null;gamePanel.hidden=true;feedback.textContent="";if("speechSynthesis"in window)speechSynthesis.cancel();}
-  function render(){
-    feedback.textContent="";
-    $("levelPill").textContent="MISSION "+(round+1)+" OF 5";
-    if(currentGame==="letters"||currentGame==="numbers"){renderTyping();return}
-    if(currentGame==="mouse"){renderMouse();return}
-    if(currentGame==="shapes"){renderShapes();return}
+
+  let stars = loadStars();
+  let s = null;           // current session
+  let lastGame = null;
+
+  function loadStars() {
+    try { return Math.max(0, parseInt(localStorage.getItem(KEY) || "0", 10) || 0); } catch (e) { return 0; }
   }
-  function renderTyping(){
-    const g=games[currentGame],target=g.rounds[round].join("");
-    gameContent.innerHTML='<h2 class="game-title">'+g.title+'</h2><p class="game-instruction">'+g.instruction+'</p><div class="challenge"><div class="big-target" aria-label="'+target+'">'+target.split("").join(" ")+'</div></div><form class="answer-row" id="answerForm"><input class="answer-input" id="answerInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5" aria-label="Your answer" placeholder="TYPE HERE" autofocus><button class="primary-button" type="submit">Check ✓</button></form><div class="game-progress"><span style="width:'+round*20+'%"></span></div>';
-    $("answerForm").addEventListener("submit",e=>{e.preventDefault();const value=$("answerInput").value.trim().toUpperCase().replace(/\s/g,"");if(value===target){correct()}else{feedback.textContent="Almost! Try once more 💛";tone(230);$("answerInput").focus()}});
-    $("answerInput").focus({preventScroll:true});
+  function saveStars() {
+    try { localStorage.setItem(KEY, String(stars)); } catch (e) { /* storage unavailable */ }
   }
-  const mouseItems=["🐸","🚗","🐱","⚽","🦖","🚁","🐧","🍎","🦋","🚂"];
-  function renderMouse(){
-    const target=mouseItems[(round*3+1)%mouseItems.length],pool=[target,...mouseItems.filter(x=>x!==target).sort(()=>Math.random()-.5).slice(0,5)].sort(()=>Math.random()-.5);
-    gameContent.innerHTML='<h2 class="game-title">Mouse Safari 🖱️</h2><p class="game-instruction">Find the <b style="color:var(--yellow);font-size:20px">'+target+'</b> and click it!</p><div class="choice-grid">'+pool.map((x,i)=>'<button class="choice" type="button" aria-label="Choice '+(i+1)+'">'+x+'</button>').join("")+'</div><div class="game-progress"><span style="width:'+round*20+'%"></span></div>';
-    [...gameContent.querySelectorAll(".choice")].forEach(btn=>btn.addEventListener("click",()=>{if(btn.textContent===target)correct();else{feedback.textContent="Not that one. Keep looking! 👀";tone(230)}}));
+  const say = (t) => { statusEl.textContent = t; };
+  const shuffle = (a) => {
+    const r = [...a];
+    for (let i = r.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [r[i], r[j]] = [r[j], r[i]];
+    }
+    return r;
+  };
+  const svg = (k, fill) =>
+    `<svg viewBox="0 0 100 100" aria-hidden="true" fill="${fill}" stroke="${fill}" stroke-width="6" stroke-linejoin="round">${SHAPES[k].d}</svg>`;
+
+  function renderShelf() {
+    const filled = stars === 0 ? 0 : (stars % SLOTS || SLOTS);
+    const full = stars > 0 ? Math.floor((stars - 1) / SLOTS) : 0;
+    let html = "";
+    for (let i = 0; i < SLOTS; i++) html += `<span class="star${i < filled ? " on" : ""}">★</span>`;
+    if (full > 0) html += `<span class="count">🏅×${full}</span>`;
+    shelf.innerHTML = html;
+    shelf.setAttribute("aria-label", stars + (stars === 1 ? " star" : " stars"));
   }
-  const shapes=[{name:"CIRCLE",icon:"●",cls:"shape-circle"},{name:"SQUARE",icon:"■",cls:"shape-square"},{name:"TRIANGLE",icon:"▲",cls:"shape-triangle"},{name:"STAR",icon:"★",cls:"shape-star"}];
-  function renderShapes(){
-    const target=shapes[(round+1)%shapes.length],pool=[target,...shapes.filter(x=>x!==target).sort(()=>Math.random()-.5).slice(0,2)].sort(()=>Math.random()-.5);
-    gameContent.innerHTML='<h2 class="game-title">Shape Party 🎨</h2><p class="game-instruction">Can you find the <b style="color:var(--yellow)">'+target.name+'</b>?</p><div class="choice-grid">'+pool.map(s=>'<button class="choice '+s.cls+'" type="button" aria-label="'+s.name+'">'+s.icon+'</button>').join("")+'</div><div class="game-progress"><span style="width:'+round*20+'%"></span></div>';
-    [...gameContent.querySelectorAll(".choice")].forEach(btn=>btn.addEventListener("click",()=>{if(btn.getAttribute("aria-label")===target.name)correct();else{feedback.textContent="Good try! Look carefully 👀";tone(230)}}));
+
+  function pickShapes() {
+    const keys = Object.keys(SHAPES), out = [];
+    let prev = null;
+    for (let i = 0; i < ROUNDS; i++) {
+      const opts = keys.filter((k) => k !== prev);
+      prev = opts[Math.floor(Math.random() * opts.length)];
+      out.push(prev);
+    }
+    return out;
   }
-  function correct(){
-    tone(760,.18);stars++;localStorage.setItem("melo-stars",String(stars));updateProgress();
-    feedback.textContent=["Amazing! ⭐","You got it! 🎉","Superstar! 🚀","Brilliant work! 🌟","That is it! 💛"][round];
-    if(round===4){setTimeout(()=>{$("celebrationText").textContent="You finished "+({letters:"Letter Lab",numbers:"Number Rocket",mouse:"Mouse Safari",shapes:"Shape Party"}[currentGame]||"your mission")+"!";$("celebration").classList.add("show");tone(880,.3);say("Amazing work, Melo! You did it!")},500)}
-    else{round++;setTimeout(render,650)}
+
+  function start(game) {
+    lastGame = game;
+    const rounds =
+      game === "letters" ? shuffle(LETTERS).slice(0, ROUNDS) :
+      game === "numbers" ? NUMBER_ROUNDS :
+      game === "mouse" ? shuffle(PICS).slice(0, ROUNDS) :
+      pickShapes();
+    s = { game, rounds, round: 0, step: 0, misses: 0, locked: false };
+    home.hidden = true; done.hidden = true; play.hidden = false;
+    dotsEl.innerHTML = Array.from({ length: ROUNDS }, () => '<span class="star">★</span>').join("");
+    renderRound();
   }
-  document.querySelectorAll("[data-game]").forEach(b=>b.addEventListener("click",()=>openGame(b.dataset.game)));
-  $("backButton").addEventListener("click",back);
-  $("celebrationClose").addEventListener("click",()=>{$("celebration").classList.remove("show");back()});
-  $("soundToggle").addEventListener("click",()=>{soundOn=!soundOn;localStorage.setItem("melo-sound",soundOn?"on":"off");$("soundToggle").innerHTML=(soundOn?"🔊":"🔇")+' <span>Sound</span>';$("soundToggle").setAttribute("aria-pressed",String(soundOn))});
-  $("soundToggle").innerHTML=(soundOn?"🔊":"🔇")+' <span>Sound</span>';$("soundToggle").setAttribute("aria-pressed",String(soundOn));updateProgress();
-  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;$("installButton").hidden=false});
-  $("installButton").addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$("installButton").hidden=true});
-  if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+
+  function renderRound() {
+    s.step = 0; s.misses = 0; s.locked = false;
+    const t = s.rounds[s.round];
+    if (s.game === "letters") {
+      stage.innerHTML = `<div class="card" id="target"><div class="letter">${t}</div></div><div class="keycap" id="keycap">${t}</div>`;
+    } else if (s.game === "numbers") {
+      stage.innerHTML = `<div class="boxes" id="target">${t.map((n, i) => `<div class="box${i === 0 ? " next" : ""}">${n}</div>`).join("")}</div>`;
+    } else if (s.game === "mouse") {
+      const pool = shuffle([t, ...shuffle(PICS.filter((x) => x !== t)).slice(0, 5)]);
+      stage.innerHTML = `<div class="card target pic">${t}</div><div class="choices">${pool.map((x) => `<button class="choice" type="button" data-v="${x}">${x}</button>`).join("")}</div>`;
+    } else {
+      const pool = shuffle([t, ...shuffle(Object.keys(SHAPES).filter((x) => x !== t)).slice(0, 2)]);
+      stage.innerHTML = `<div class="card target">${svg(t, "#d5deeb")}</div><div class="choices">${pool.map((k) => `<button class="choice" type="button" data-v="${k}" aria-label="${k}">${svg(k, SHAPES[k].color)}</button>`).join("")}</div>`;
+    }
+  }
+
+  function miss(el) {
+    s.misses++;
+    if (el) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+    say("Try again");
+    if (s.misses >= 3) showHint();
+  }
+
+  function showHint() {
+    const t = String(s.rounds[s.round]);
+    let el = null;
+    if (s.game === "letters") el = $("keycap");
+    else if (s.game === "numbers") el = stage.querySelector(".box.next");
+    else el = [...stage.querySelectorAll(".choice")].find((b) => b.dataset.v === t);
+    if (el) el.classList.add("hint");
+    say("Here is a hint");
+  }
+
+  function win(el) {
+    const me = s;
+    me.locked = true;
+    if (el) el.classList.add("glow");
+    stars++; saveStars();
+    const dot = dotsEl.children[me.round];
+    if (dot) dot.classList.add("on", "pop");
+    say("Star!");
+    setTimeout(() => {
+      if (s !== me) return;
+      if (me.round === ROUNDS - 1) finish();
+      else { me.round++; renderRound(); }
+    }, 1000);
+  }
+
+  function finish() {
+    done.hidden = false;
+    say("All done");
+  }
+
+  function goHome() {
+    s = null;
+    done.hidden = true; play.hidden = true; home.hidden = false;
+    renderShelf();
+  }
+
+  function numberKey(n) {
+    const seq = s.rounds[s.round], boxes = stage.querySelectorAll(".box");
+    if (n === seq[s.step]) {
+      boxes[s.step].classList.remove("next", "hint");
+      boxes[s.step].classList.add("done");
+      s.step++; s.misses = 0;
+      if (s.step === seq.length) win($("target"));
+      else boxes[s.step].classList.add("next");
+    } else {
+      miss(boxes[s.step]);
+    }
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { if (s || !done.hidden) goHome(); return; }
+    if (!s || s.locked || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (s.game === "letters" && /^[a-z]$/i.test(e.key)) {
+      if (e.key.toUpperCase() === s.rounds[s.round]) win($("target"));
+      else miss($("target"));
+    } else if (s.game === "numbers" && /^[0-9]$/.test(e.key)) {
+      numberKey(Number(e.key));
+    }
+  });
+
+  stage.addEventListener("click", (e) => {
+    const b = e.target.closest(".choice");
+    if (!b || !s || s.locked) return;
+    if (b.dataset.v === String(s.rounds[s.round])) win(b); else miss(b);
+  });
+
+  document.querySelectorAll("[data-game]").forEach((b) => b.addEventListener("click", () => start(b.dataset.game)));
+  $("homeBtn").addEventListener("click", goHome);
+  $("doneHomeBtn").addEventListener("click", goHome);
+  $("againBtn").addEventListener("click", () => start(lastGame));
+
+  renderShelf();
+
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  }
 })();

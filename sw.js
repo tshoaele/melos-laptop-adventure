@@ -1,4 +1,4 @@
-const CACHE_NAME = "melo-adventure-v4";
+const CACHE_NAME = "melo-adventure-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -6,9 +6,10 @@ const APP_SHELL = [
   "./styles.css",
   "./app.js",
   "./manifest.webmanifest",
-  "./icons/icon-192.svg",
-  "./icons/icon-512.svg",
-  "./icons/icon-maskable.svg"
+  "./icons/apple-touch-icon.png",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable.png"
 ];
 
 self.addEventListener("install", (event) => {
